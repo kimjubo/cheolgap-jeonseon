@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>철갑 전선 3D</title>
+<meta name="description" content="판마다 새로 생기는 여섯 전장을 지키는 3D 타워 디펜스.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="철갑 전선 3D">
+<meta property="og:description" content="강철 식민지가 포식 군체를 막는 3D 타워 디펜스.">
+<meta property="og:image" content="https://kimjubo.github.io/cheolgap-jeonseon/og.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23101820'/%3E%3Cpath fill='%233aa0ff' d='M5 21.5h22V14l-2.6-1.6V9.2h-3.6v2.4L16 8l-4.8 3.6V9.2H7.6v3.2L5 14v7.5z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme: dark; --ink:#0b1218; --bg:#101820; --fg:#f6f1e6; --muted:#a6b5c2; --gold:#f0b429; --gold-deep:#8a6410; --steel:#3aa0ff; --brood:#ff6b9d; --border:#3c5366; --surface:#1c2a38; --surface-2:#24384c; --title:"Black Han Sans", sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); font-family: "IBM Plex Sans KR", sans-serif; user-select: none; -webkit-user-select: none; }
+  [hidden] { display: none !important; }
+  button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+  button:disabled { filter: grayscale(.5) brightness(.62); cursor: default; }
+  :focus-visible { outline: 3px solid var(--steel); outline-offset: 2px; }
+  #board { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #labels, #announce, #hurt { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  #labels span { position: absolute; left: 0; top: 0; font-weight: 700; font-size: 16px; text-shadow: 0 0 3px var(--ink), 0 2px 0 var(--ink), 0 0 6px var(--ink); will-change: transform; }
+  #announce { display: grid; place-content: center; padding: 0 16px 14vh; text-align: center; text-wrap: balance; word-break: keep-all; font: 400 clamp(32px, 6.4vw, 72px)/1.1 var(--title); opacity: 0; text-shadow: 0 4px 0 var(--ink), 0 0 18px rgb(11 18 24 / .8); }
+  @keyframes announce { 0% { opacity: 0; transform: scale(1.35); } 12% { opacity: 1; transform: scale(1); } 72% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px); } }
+  #toast { position: fixed; z-index: 3; right: max(12px, env(safe-area-inset-right)); top: 30%; max-width: min(280px, 60vw); padding: 12px 16px; border-color: var(--gold); font-size: 15px; font-weight: 700; line-height: 1.4; word-break: keep-all; opacity: 0; pointer-events: none; }
+  #hurt { opacity: 0; box-shadow: inset 0 0 120px 24px #ff2f6e; }
+  .plate { background: var(--surface); border: 3px solid var(--border); border-radius: 14px; box-shadow: 0 4px 0 var(--ink); }
+  .muted { color: var(--muted); font-size: 14px; line-height: 1.45; margin: 4px 0; }
+  .kicker { color: #6cb8ff; font-size: 13px; font-weight: 700; }
+  h1, h2 { font: 400 36px/1.1 var(--title); margin: 4px 0; text-wrap: balance; }
+  h1 { font-size: 46px; } h1 b { color: var(--gold); font-weight: 400; }
+
+  #hud { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left)); pointer-events: none; }
+  #hud > * { pointer-events: auto; }
+  .stats { padding: 6px 12px; display: grid; grid-template-columns: auto auto; gap: 0 14px; font-variant-numeric: tabular-nums; }
+  .stat { font-weight: 700; font-size: 20px; }
+  .stat i { font-style: normal; margin-right: 5px; } .heart { color: var(--brood); } .gem { color: var(--gold); }
+  .stats small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .tools { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .icon { min-width: 44px; height: 44px; padding: 0 10px; border-radius: 12px; border: 3px solid var(--border); background: var(--surface-2); box-shadow: 0 3px 0 var(--ink); font-size: 13px; font-weight: 700; white-space: nowrap; }
+  button:hover:not(:disabled) { filter: brightness(1.12); }
+  button:active:not(:disabled) { transform: translateY(2px); }
+
+  .btn { height: 52px; width: 100%; border-radius: 14px; border: 3px solid var(--gold-deep); background: var(--gold); color: var(--ink); font: 400 24px var(--title); box-shadow: 0 4px 0 var(--ink); }
+  .btn.steel, .btn.ghost { height: 46px; background: var(--surface-2); color: var(--fg); border-color: var(--steel); font: 700 14px "IBM Plex Sans KR", sans-serif; }
+  .btn.ghost { border-color: var(--border); }
+
+  #dock { --side: 0; position: fixed; left: 50%; bottom: 0; width: min(100%, 600px); transform: translateX(-50%); padding: 0 10px max(12px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  #dock > * { pointer-events: auto; }
+  #play { height: 48px; font-size: 20px; }
+  #preview { align-self: center; max-width: 100%; padding: 3px 12px; border-radius: 99px; background: rgb(16 24 32 / .8); font-size: 13px; text-align: center; text-wrap: balance; }
+  #preview:empty { display: none; }
+  .shop { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .tower { padding: 5px 4px 6px; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; text-align: left; background: var(--surface-2); }
+  .tower img { width: 58px; height: 58px; grid-row: span 2; border-radius: 9px; }
+  .tower b { font: 400 18px/1 var(--title); align-self: end; }
+  .tower span { font-size: 12px; color: var(--muted); align-self: start; white-space: nowrap; }
+  .tower em { color: var(--gold); font-style: normal; font-weight: 700; font-size: 14px; }
+  .tower[aria-pressed="true"] { border-color: var(--gold); background: #3a2c12; }
+  .tower[data-poor="true"] { filter: grayscale(.55) brightness(.68); }
+  #up { padding: 10px; display: grid; gap: 8px; }
+  .up-head { display: flex; gap: 10px; align-items: center; }
+  .up-head > div { flex: 1; min-width: 0; } #up-img { width: 58px; height: 58px; border-radius: 9px; }
+  #up-name { font: 400 22px/1.1 var(--title); }
+  .row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+  .up-head .btn { width: auto; padding: 0 12px; }
+  .pips { display: flex; gap: 4px; justify-content: center; margin-top: 2px; }
+  .pips i { width: 8px; height: 8px; border-radius: 99px; background: var(--border); } .pips i.on { background: var(--gold); }
+
+  .scrim { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgb(16 24 32 / .66); }
+  .card { width: min(100%, 390px); max-height: 100%; overflow-y: auto; padding: 18px; display: grid; gap: 10px; }
+  #mini { display: block; width: 100%; height: auto; max-height: 190px; object-fit: contain; }
+  #menu, .side { justify-content: flex-start; padding: max(14px, 4vh) max(14px, 5vw); background: linear-gradient(to right, rgb(16 24 32 / .55), transparent 55%); }
+  .diff { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .diff button { min-height: 58px; padding: 6px 4px; border-radius: 12px; border: 3px solid var(--border); background: var(--surface-2); box-shadow: 0 3px 0 var(--ink); display: grid; place-content: center; gap: 2px; }
+  .diff b { font: 400 18px var(--title); } .diff small { color: var(--muted); font-size: 12px; }
+  .diff button[aria-pressed="true"] { border-color: var(--gold); background: #3a2c12; } .diff button[aria-pressed="true"] small { color: var(--gold); }
+  .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+  .nums div { background: var(--surface-2); border-radius: 12px; padding: 8px; } .nums strong { display: block; font-size: 20px; }
+  .nick { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .nick input { flex: 1; min-width: 0; height: 44px; border-radius: 10px; border: 3px solid var(--border); background: var(--surface-2); color: var(--fg); padding: 0 10px; font: inherit; font-size: 16px; user-select: text; -webkit-user-select: text; }
+  .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; } .tabs button { height: 44px; border-radius: 10px; border: 3px solid var(--border); background: var(--surface-2); font-size: 14px; font-weight: 700; white-space: nowrap; } .tabs button[aria-pressed="true"] { border-color: var(--gold); background: #3a2c12; }
+  #rank-list { display: grid; gap: 6px; }
+  .rank { display: grid; grid-template-columns: 24px 1fr auto; gap: 8px; align-items: center; background: var(--surface-2); border-radius: 12px; padding: 7px 10px; }
+  .rank small { display: block; color: var(--muted); font-size: 12px; } .rank strong { color: var(--gold); font-size: 17px; }
+  .help { font-size: 13px; color: var(--muted); display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; } .help dt { color: var(--fg); font-weight: 700; } .help dd { margin: 0; }
+  #loading { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: var(--bg); font: 400 26px var(--title); padding: 20px; } #loading a { color: var(--steel); }
+
+  @media (max-width: 560px) {
+    .tower { grid-template-columns: 1fr; justify-items: center; text-align: center; row-gap: 1px; } .tower img { width: 50px; height: 50px; grid-row: auto; } .tower span i { display: none; }
+    .icon { padding: 0 7px; font-size: 12px; min-width: 40px; } .stat { font-size: 18px; } .tools { gap: 5px; max-width: 190px; }
+    h1 { font-size: 40px; }
+    #dock:has(#up:not([hidden])) #play, #up-special { display: none; } #up { padding: 8px; gap: 6px; } #up-img { width: 46px; height: 46px; } #up .btn { height: 44px; }
+  }
+  @media (orientation: portrait) { #mini { max-height: 130px; } #menu, .side { align-items: flex-end; justify-content: center; padding: 14px 14px max(14px, env(safe-area-inset-bottom)); background: linear-gradient(to top, rgb(16 24 32 / .7), transparent 70%); } }
+  /* 가로로 든 휴대폰: 조작부를 오른쪽 세로줄로 */
+  @media (orientation: landscape) and (max-height: 560px) {
+    #toast { right: 246px; top: 68px; }
+    #dock { --side: 1; left: auto; right: 0; top: 62px; transform: none; width: 232px; padding: 0 max(10px, env(safe-area-inset-right)) 8px 0; overflow-y: auto; }
+    .shop { grid-template-columns: 1fr 1fr; } .tower { grid-template-columns: 1fr; justify-items: center; text-align: center; } .tower img { width: 44px; height: 44px; grid-row: auto; } .tower span i { display: none; }
+    #play { height: 44px; font-size: 16px; flex: none; } #dock:has(#up:not([hidden])) #play, #up-special, #up-img { display: none; } #up { padding: 8px; gap: 6px; } #up-name { font-size: 18px; } .up-head .btn { padding: 0 8px; } #up .btn { height: 44px; font-size: 13px; } #up .row:last-child { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } #up-view { grid-column: span 2; }
+    .btn { height: 44px; font-size: 20px; } .card { padding: 12px; gap: 7px; } #mode-hint, #stage p.muted, #mini { display: none; } .diff button { min-height: 46px; } h1 { font-size: 32px; }
+  }
+  @media (prefers-reduced-motion: reduce) { @keyframes announce { 0%, 80% { opacity: 1; } 100% { opacity: 0; } } }
+</style>
+</head>
+<body>
+<canvas id="board" aria-label="철갑 전선 전장"></canvas>
+<div id="hurt"></div>
+<div id="labels" aria-hidden="true"></div>
+<div id="announce" role="status"></div>
+
+<div id="toast" class="plate" role="status"></div>
+
+<div id="hud" hidden>
+  <div class="stats plate">
+    <span class="stat"><i class="heart">♥</i><span id="lives">20</span></span><span class="stat"><i class="gem">◆</i><span id="gold">145</span></span>
+    <small id="wave">대기</small><small id="kills">처치 0</small>
+  </div>
+  <div class="tools">
+    <button id="speed" class="icon" type="button" aria-label="배속">×1</button>
+    <button id="cam" class="icon" type="button" title="V">시점</button>
+    <button id="mute" class="icon" type="button">음소거</button>
+    <button id="pause-btn" class="icon" type="button" title="Esc">일시정지</button>
+  </div>
+</div>
+
+<div id="dock" hidden>
+  <div id="preview"></div>
+  <button id="play" class="btn" type="button">플레이</button>
+  <div id="shop" class="shop">
+    <button id="t-rifle" class="plate tower" type="button"><img alt=""><b>소총</b><span><em>50</em> <i>연사</i></span></button>
+    <button id="t-flame" class="plate tower" type="button"><img alt=""><b>화염</b><span><em>80</em> <i>광역</i></span></button>
+    <button id="t-missile" class="plate tower" type="button"><img alt=""><b>추적</b><span><em>95</em> <i>대공</i></span></button>
+    <button id="t-siege" class="plate tower" type="button"><img alt=""><b>곡사</b><span><em>140</em> <i>포격</i></span></button>
+  </div>
+  <div id="up" class="plate" hidden>
+    <div class="up-head">
+      <img id="up-img" alt="">
+      <div><div id="up-name"></div><div id="up-special" class="muted" style="margin:0"></div><div id="up-stats" class="muted" style="margin:0"></div></div>
+      <button id="up-target" class="btn steel" type="button">목표 선두</button>
+    </div>
+    <div class="row">
+      <button id="up-dmg" class="btn steel" type="button"><span>공격력</span><span id="pips-dmg" class="pips"></span></button>
+      <button id="up-rate" class="btn steel" type="button"><span>연사</span><span id="pips-rate" class="pips"></span></button>
+    </div>
+    <div class="row">
+      <button id="up-view" class="btn ghost" type="button" title="F">포탑 시점</button>
+      <button id="up-sell" class="btn ghost" type="button">판매</button>
+      <button id="up-close" class="btn ghost" type="button">닫기</button>
+    </div>
+  </div>
+</div>
+
+<div id="menu" class="scrim" hidden>
+  <div class="card plate">
+    <div><div class="kicker">강철 식민지 방위전</div><h1>철갑 전선 <b>3D</b></h1>
+    <p id="mode-hint" class="muted"></p><p id="best" class="muted" hidden></p></div>
+    <div id="diff" class="diff">
+      <button type="button" data-diff="easy"><b>쉬움</b><small>광물 1배</small></button>
+      <button type="button" data-diff="normal"><b>보통</b><small>체력 1.25배 · 광물 1.2배</small></button>
+      <button type="button" data-diff="hard"><b>어려움</b><small>체력 1.6배 · 광물 1.45배</small></button>
+      <button type="button" data-diff="endless"><b>무제한</b><small>끝없는 지도 · 강화 4단계</small></button>
+    </div>
+    <button id="go" class="btn" type="button">방어 개시</button>
+    <button id="open-board" class="btn steel" type="button">순위표</button>
+  </div>
+</div>
+
+<div id="stage" class="scrim side" hidden>
+  <div class="card plate">
+    <div><div id="stage-kicker" class="kicker"></div><h2 id="stage-title"></h2><p id="stage-kind" class="muted"></p></div>
+    <canvas id="mini" aria-hidden="true"></canvas>
+    <div class="nums">
+      <div><span class="muted">목숨</span><strong id="stage-lives">0</strong></div>
+      <div><span class="muted">광물</span><strong id="stage-gold">0</strong></div>
+      <div><span class="muted">포탑 회수</span><strong id="stage-refund" class="gem">0</strong></div>
+    </div>
+    <p class="muted">포탑은 철거되고 들인 광물의 80%가 돌아옵니다. 목숨은 그대로 이어집니다.</p>
+    <button id="next-stage" class="btn" type="button">다음 스테이지</button>
+  </div>
+</div>
+
+<div id="end" class="scrim" hidden>
+  <div class="card plate" style="text-align:center">
+    <div><div id="end-kicker" class="kicker"></div><h2 id="end-title"></h2><p id="end-copy" class="muted"></p><p id="end-rank" class="muted" role="status"></p></div>
+    <div class="nums">
+      <div><span class="muted">목숨</span><strong id="end-lives">0</strong></div>
+      <div><span class="muted">광물</span><strong id="end-gold">0</strong></div>
+      <div><span class="muted">처치</span><strong id="end-kills">0</strong></div>
+    </div>
+    <label id="end-nick" class="nick" hidden>이름 <input id="clear-name" maxlength="10" autocomplete="nickname" placeholder="10자까지"></label>
+    <button id="submit-record" class="btn steel" type="button" hidden>이름 남기기</button>
+    <button id="end-board" class="btn steel" type="button" hidden>순위표 보기</button>
+    <button id="again" class="btn" type="button">다시 방어</button>
+    <button id="end-menu" class="btn ghost" type="button">처음으로</button>
+  </div>
+</div>
+
+<div id="pause" class="scrim" hidden>
+  <div class="card plate">
+    <div><div class="kicker">일시정지</div><h2>전선 정지</h2></div>
+    <dl class="help">
+      <dt>끌기 · Q/E</dt><dd>전장 회전</dd>
+      <dt>휠 · 두 손가락</dt><dd>확대와 축소</dd>
+      <dt>오른쪽 끌기</dt><dd>전장 이동</dd>
+      <dt>V</dt><dd>위에서 보기 전환</dd>
+      <dt>F</dt><dd>고른 포탑의 시점</dd>
+      <dt>1~4 · Space</dt><dd>포탑 고르기, 파도 시작</dd>
+    </dl>
+    <button id="resume" class="btn" type="button">재개</button>
+    <button id="to-menu" class="btn steel" type="button">처음으로</button>
+  </div>
+</div>
+
+<div id="ranks" class="scrim" hidden>
+  <div class="card plate">
+    <div><h2>3D 순위표</h2><p id="rank-note" class="muted"></p></div>
+    <div id="rank-where" class="tabs"><button type="button" data-where="online">온라인</button><button type="button" data-where="mine">이 기기</button></div>
+    <div id="rank-diff" class="tabs"><button type="button" data-rank="easy">쉬움</button><button type="button" data-rank="normal">보통</button><button type="button" data-rank="hard">어려움</button><button type="button" data-rank="endless">무제한</button></div>
+    <div id="rank-list" class="muted"></div>
+    <button id="close-board" class="btn" type="button">닫기</button>
+  </div>
+</div>
+
+<div id="loading">전선 전개 중</div>
+<script src="game.js"></script>
+</body>
+</html>
